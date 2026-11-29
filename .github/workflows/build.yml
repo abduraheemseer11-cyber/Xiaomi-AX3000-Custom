@@ -1,0 +1,121 @@
+name: Build AlMakhdhi firmware
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      openwrt_version:
+        description: 'OpenWrt release (empty = build.env / newest 24.10.x)'
+        required: false
+        default: ''
+      profile:
+        description: 'ImageBuilder profile (empty = build.env)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Static tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml
+      - name: Run tests
+        run: sh tests/run_tests.sh
+
+  build:
+    name: Build image
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ImageBuilder dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd build-essential libncurses-dev gawk gettext unzip file wget curl python3 rsync xsltproc
+
+      - name: Load build settings
+        run: |
+          set -eu
+          . ./build.env
+          VER="${{ github.event.inputs.openwrt_version }}"
+          [ -n "$VER" ] || VER="${OPENWRT_VERSION:-}"
+          if [ -z "$VER" ]; then
+            VER="$(curl -fsSL https://downloads.openwrt.org/releases/ | grep -o '24\.10\.[0-9]*/' | tr -d / | sort -V | uniq | tail -n 1)"
+          fi
+          [ -n "$VER" ] || { echo "cannot resolve OpenWrt version"; exit 1; }
+          PROF="${{ github.event.inputs.profile }}"
+          [ -n "$PROF" ] || PROF="$PROFILE"
+          {
+            echo "OWRT_VERSION=$VER"
+            echo "TARGET=$TARGET"
+            echo "SUBTARGET=$SUBTARGET"
+            echo "PROFILE=$PROF"
+            echo "DISABLED_SERVICES=${DISABLED_SERVICES:-}"
+          } >> "$GITHUB_ENV"
+          echo "OpenWrt $VER  $TARGET/$SUBTARGET  profile=$PROF"
+
+      - name: Download and verify ImageBuilder
+        run: |
+          set -eu
+          BASE="https://downloads.openwrt.org/releases/$OWRT_VERSION/targets/$TARGET/$SUBTARGET"
+          NAME="openwrt-imagebuilder-$OWRT_VERSION-$TARGET-$SUBTARGET.Linux-x86_64"
+          curl -fsSLO "$BASE/$NAME.tar.zst"
+          curl -fsSLO "$BASE/sha256sums"
+          grep " \*\?$NAME.tar.zst\$" sha256sums | sha256sum -c -
+          tar --zstd -xf "$NAME.tar.zst"
+          echo "IB_DIR=$PWD/$NAME" >> "$GITHUB_ENV"
+
+      - name: Build rootfs overlay (theme + files)
+        run: sh scripts/prepare-theme.sh "$IB_DIR" "$GITHUB_WORKSPACE/build/overlay"
+
+      - name: Check profile exists
+        run: |
+          make -C "$IB_DIR" info > info.txt
+          if ! grep -qx "$PROFILE:" info.txt; then
+            echo "::error::Profile '$PROFILE' not found in this ImageBuilder. Xiaomi profiles available:"
+            grep -i -A1 xiaomi info.txt || true
+            exit 1
+          fi
+          grep -A1 -x "$PROFILE:" info.txt
+
+      - name: Resolve packages
+        run: |
+          PKGS="$(sh scripts/resolve-packages.sh "$IB_DIR" packages.txt packages-optional.txt)"
+          echo "PKGS=$PKGS" >> "$GITHUB_ENV"
+          echo "Packages: $PKGS"
+
+      - name: Build image
+        run: |
+          make -C "$IB_DIR" image \
+            PROFILE="$PROFILE" \
+            PACKAGES="$PKGS" \
+            FILES="$GITHUB_WORKSPACE/build/overlay" \
+            DISABLED_SERVICES="$DISABLED_SERVICES" \
+            EXTRA_IMAGE_NAME=almakhdhi
+
+      - name: Collect output
+        run: |
+          set -eu
+          mkdir -p out
+          cp "$IB_DIR/bin/targets/$TARGET/$SUBTARGET/"*"$PROFILE"* out/ 2>/dev/null || true
+          cp "$IB_DIR/bin/targets/$TARGET/$SUBTARGET/"*.manifest out/ 2>/dev/null || true
+          [ -n "$(ls out)" ] || { echo "::error::no firmware files produced"; exit 1; }
+          (cd out && sha256sum * > sha256sums.txt)
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlMakhdhi-${{ env.PROFILE }}-${{ env.OWRT_VERSION }}
+          path: out/
+          if-no-files-found: error

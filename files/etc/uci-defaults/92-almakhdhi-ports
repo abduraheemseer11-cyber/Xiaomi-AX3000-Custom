@@ -1,0 +1,39 @@
+#!/bin/sh
+# AlMakhdhi SoftWare - only TCP 80 (HTTP) and TCP 443 (HTTPS) are reachable on the router.
+#  * uhttpd listens on 80 and 443 only
+#  * LAN zone input policy is REJECT with explicit accepts for 80/443 and ICMP
+#  * dropbear (SSH) is disabled at image level via DISABLED_SERVICES (see build.env)
+# Delete this file from files/etc/uci-defaults before building to keep the stock firewall policy.
+
+uci -q delete uhttpd.main.listen_http
+uci -q delete uhttpd.main.listen_https
+uci -q add_list uhttpd.main.listen_http='0.0.0.0:80'
+uci -q add_list uhttpd.main.listen_http='[::]:80'
+uci -q add_list uhttpd.main.listen_https='0.0.0.0:443'
+uci -q add_list uhttpd.main.listen_https='[::]:443'
+uci -q set uhttpd.main.redirect_https='0'
+uci -q commit uhttpd
+
+i=0
+while uci -q get firewall.@zone[$i] >/dev/null 2>&1; do
+	if [ "$(uci -q get firewall.@zone[$i].name)" = "lan" ]; then
+		uci -q set firewall.@zone[$i].input='REJECT'
+		break
+	fi
+	i=$((i + 1))
+done
+
+add_rule() {  # name proto dest_port
+	uci -q add firewall rule >/dev/null
+	uci -q set firewall.@rule[-1].name="$1"
+	uci -q set firewall.@rule[-1].src='lan'
+	uci -q set firewall.@rule[-1].proto="$2"
+	[ -n "$3" ] && uci -q set firewall.@rule[-1].dest_port="$3"
+	uci -q set firewall.@rule[-1].target='ACCEPT'
+}
+add_rule 'AlMakhdhi-Allow-HTTP' 'tcp' '80'
+add_rule 'AlMakhdhi-Allow-HTTPS' 'tcp' '443'
+add_rule 'AlMakhdhi-Allow-LAN-ICMP' 'icmp' ''
+uci -q commit firewall
+
+exit 0

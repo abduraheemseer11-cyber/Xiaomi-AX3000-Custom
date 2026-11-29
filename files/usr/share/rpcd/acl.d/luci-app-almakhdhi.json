@@ -1,0 +1,27 @@
+{
+	"luci-app-almakhdhi": {
+		"description": "AlMakhdhi dashboard, Quick Setup and shell",
+		"read": {
+			"ubus": {
+				"system": [ "board", "info" ],
+				"network.interface": [ "dump" ],
+				"network.wireless": [ "status" ]
+			},
+			"uci": [ "network", "wireless", "luci" ],
+			"file": {
+				"/proc/cpuinfo": [ "read" ],
+				"/sys/class/thermal/thermal_zone*/temp": [ "read" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "set", "add", "delete", "commit", "apply", "confirm" ]
+			},
+			"uci": [ "network", "wireless", "luci" ],
+			"file": {
+				"/bin/ping": [ "exec" ],
+				"/sbin/reload_config": [ "exec" ]
+			}
+		}
+	}
+}

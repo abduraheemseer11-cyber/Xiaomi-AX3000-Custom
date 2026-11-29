@@ -1,0 +1,4 @@
+# Optional packages: added only if they exist in the 24.10 feeds for this target,
+# otherwise skipped with a warning (the build does not fail).
+luci-i18n-firewall-ar
+luci-i18n-opkg-ar

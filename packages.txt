@@ -1,0 +1,6 @@
+# Required packages (the build fails if one of them is missing from the feeds).
+# Everything here exists in OpenWrt 24.10 (opkg/ipk based).
+luci
+luci-ssl
+luci-theme-bootstrap
+luci-i18n-base-ar

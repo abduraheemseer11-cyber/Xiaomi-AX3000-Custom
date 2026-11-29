@@ -1,0 +1,56 @@
+#!/bin/sh
+# AlMakhdhi SoftWare - first boot Wi-Fi defaults.
+#   2.4 GHz: AbduRaheem_2G  open, channel 6,  HE20, txpower 40
+#   5 GHz  : ABDURAHEEM_5G  open, channel 36, HE40, txpower 40
+# If the radios are not detected yet this script exits 1 so OpenWrt keeps it and
+# retries on the next boot (at most 5 times).
+
+TRIES=/etc/.almakhdhi_wifi_tries
+[ -s /etc/config/wireless ] || wifi config >/dev/null 2>&1
+
+found=0
+for radio in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+	band="$(uci -q get wireless.$radio.band)"
+	if [ -z "$band" ]; then
+		case "$(uci -q get wireless.$radio.hwmode)" in
+			11g) band=2g ;;
+			11a) band=5g ;;
+		esac
+	fi
+	case "$band" in
+		2g) ssid='AbduRaheem_2G';  channel=6;  htmode=HE20 ;;
+		5g) ssid='ABDURAHEEM_5G';  channel=36; htmode=HE40 ;;
+		*) continue ;;
+	esac
+
+	uci -q set wireless.$radio.channel="$channel"
+	uci -q set wireless.$radio.htmode="$htmode"
+	uci -q set wireless.$radio.txpower='40'
+	uci -q set wireless.$radio.disabled='0'
+
+	iface="$(uci -q show wireless | sed -n "s/^wireless\.\([^.=]*\)\.device='$radio'\$/\1/p" | head -n 1)"
+	if [ -z "$iface" ]; then
+		iface="default_$radio"
+		uci -q set wireless.$iface='wifi-iface'
+		uci -q set wireless.$iface.device="$radio"
+	fi
+	uci -q set wireless.$iface.mode='ap'
+	uci -q set wireless.$iface.network='lan'
+	uci -q set wireless.$iface.ssid="$ssid"
+	uci -q set wireless.$iface.encryption='none'
+	uci -q delete wireless.$iface.key
+	uci -q set wireless.$iface.disabled='0'
+	found=$((found + 1))
+done
+
+if [ "$found" -eq 0 ]; then
+	n="$(cat $TRIES 2>/dev/null || echo 0)"
+	n=$((n + 1))
+	echo "$n" > $TRIES
+	[ "$n" -ge 5 ] && exit 0
+	exit 1
+fi
+
+uci -q commit wireless
+rm -f $TRIES
+exit 0

@@ -1,0 +1,35 @@
+{
+	"admin/almakhdhi": {
+		"title": "AlMakhdhi",
+		"order": 1,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-almakhdhi" ]
+		}
+	},
+	"admin/almakhdhi/dashboard": {
+		"title": "Dashboard",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "almakhdhi/dashboard"
+		},
+		"depends": {
+			"acl": [ "luci-app-almakhdhi" ]
+		}
+	},
+	"admin/almakhdhi/quicksetup": {
+		"title": "Quick Setup",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "almakhdhi/quicksetup"
+		},
+		"depends": {
+			"acl": [ "luci-app-almakhdhi" ],
+			"uci": { "network": true, "wireless": true }
+		}
+	}
+}

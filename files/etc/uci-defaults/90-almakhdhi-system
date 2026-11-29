@@ -1,0 +1,21 @@
+#!/bin/sh
+# AlMakhdhi SoftWare - first boot defaults: hostname, LAN address, DHCP/RA/NDP off.
+# Runs once; OpenWrt deletes this file after a successful (exit 0) run.
+
+uci -q set system.@system[0].hostname='AbduRaheem'
+uci -q commit system
+
+uci -q set network.lan.proto='static'
+uci -q set network.lan.ipaddr='192.168.1.20'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q commit network
+
+# DHCPv4 off; DHCPv6 / Router Advertisement / NDP relay off
+uci -q set dhcp.lan.ignore='1'
+uci -q set dhcp.lan.dhcpv4='disabled'
+uci -q set dhcp.lan.dhcpv6='disabled'
+uci -q set dhcp.lan.ra='disabled'
+uci -q set dhcp.lan.ndp='disabled'
+uci -q commit dhcp
+
+exit 0

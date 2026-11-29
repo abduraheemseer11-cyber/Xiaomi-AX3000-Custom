@@ -19,7 +19,7 @@ if [ -f "$IB/repositories" ]; then
 	mkdir -p "$WORK/apk-root/etc/apk" "$WORK/dl"
 	cp "$IB/repositories" "$WORK/apk-root/etc/apk/repositories"
 	[ -d "$IB/keys" ] && cp -a "$IB/keys" "$WORK/apk-root/etc/apk/"
-	"$APK_BIN" --root "$WORK/apk-root" --update-cache fetch --no-scripts --output "$WORK/dl" luci-theme-bootstrap
+	"$APK_BIN" --root "$WORK/apk-root" --update-cache fetch --output "$WORK/dl" luci-theme-bootstrap
 	PKG_FILE="$(ls "$WORK/dl"/luci-theme-bootstrap-*.apk | head -n 1)"
 	[ -f "$PKG_FILE" ] || { echo "ERROR: luci-theme-bootstrap apk not downloaded" >&2; exit 1; }
 	echo "Upstream theme package: $(basename "$PKG_FILE")"

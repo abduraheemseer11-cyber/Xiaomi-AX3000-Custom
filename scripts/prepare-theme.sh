@@ -16,10 +16,11 @@ if [ -f "$IB/repositories" ]; then
 	# OpenWrt 25.12+ (apk-based ImageBuilder)
 	APK_BIN="$IB/staging_dir/host/bin/apk"
 	[ -x "$APK_BIN" ] || APK_BIN="$(command -v apk)"
-	mkdir -p "$WORK/apk-root/etc/apk" "$WORK/dl"
+	mkdir -p "$WORK/apk-root/etc/apk" "$WORK/apk-root/var/cache/apk" "$WORK/dl"
 	cp "$IB/repositories" "$WORK/apk-root/etc/apk/repositories"
 	[ -d "$IB/keys" ] && cp -a "$IB/keys" "$WORK/apk-root/etc/apk/"
-	"$APK_BIN" --root "$WORK/apk-root" --update-cache fetch --output "$WORK/dl" luci-theme-bootstrap
+	"$APK_BIN" --root "$WORK/apk-root" --allow-untrusted update >/dev/null
+	"$APK_BIN" --root "$WORK/apk-root" --allow-untrusted fetch --output "$WORK/dl" luci-theme-bootstrap
 	PKG_FILE="$(ls "$WORK/dl"/luci-theme-bootstrap-*.apk | head -n 1)"
 	[ -f "$PKG_FILE" ] || { echo "ERROR: luci-theme-bootstrap apk not downloaded" >&2; exit 1; }
 	echo "Upstream theme package: $(basename "$PKG_FILE")"

@@ -10,11 +10,11 @@ if [ -f "$IB/repositories" ]; then
 	# OpenWrt 25.12+ (apk-based ImageBuilder)
 	APK_BIN="$IB/staging_dir/host/bin/apk"
 	[ -x "$APK_BIN" ] || APK_BIN="$(command -v apk)"
-	mkdir -p "$WORK/apk-root/etc/apk"
+	mkdir -p "$WORK/apk-root/etc/apk" "$WORK/apk-root/var/cache/apk"
 	cp "$IB/repositories" "$WORK/apk-root/etc/apk/repositories"
 	[ -d "$IB/keys" ] && cp -a "$IB/keys" "$WORK/apk-root/etc/apk/"
-	"$APK_BIN" --root "$WORK/apk-root" update >/dev/null
-	"$APK_BIN" --root "$WORK/apk-root" search -q | sort -u > "$tmp"
+	"$APK_BIN" --root "$WORK/apk-root" --allow-untrusted update >/dev/null
+	"$APK_BIN" --root "$WORK/apk-root" --allow-untrusted search -q | sort -u > "$tmp"
 else
 	# OpenWrt 24.10 and earlier (opkg-based ImageBuilder)
 	awk '$1=="src/gz" || $1=="src" {print $NF}' "$IB/repositories.conf" | while read -r url; do
